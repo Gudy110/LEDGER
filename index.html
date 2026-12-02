@@ -80,14 +80,20 @@ nav{flex-wrap:wrap}nav button{font-size:13px;padding:11px 2px}.hide{display:none
 <div class="card"><button class="btn" id="wk_copy">Copy weekly summary</button><a class="btn alt" id="wk_wa" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Send on WhatsApp</a><div class="note" id="wk_msg"></div></div></section>
 
 <section id="ow" class="hide">
-<div class="card"><h2>Cash for the owner</h2><div class="sum" id="ow_sum"></div></div>
-<div class="card"><h2>Bank deposit</h2>
-<div class="row"><div><label>Date paid in</label><input type="date" id="ow_d"></div><div><label>Amount paid in</label><input id="ow_a" inputmode="decimal"></div></div>
-<div class="row"><div><label>Covers from</label><input type="date" id="ow_f"></div><div><label>Covers to</label><input type="date" id="ow_t"></div></div>
-<label>Note (optional)</label><input id="ow_n" placeholder="e.g. bank, teller number">
-<div class="sum" id="ow_pv"></div>
-<button class="btn" id="ow_add">Save deposit</button><div class="note" id="ow_msg"></div></div>
-<div class="card"><h2>Deposits</h2><div id="ow_list"></div></div>
+<div class="card"><h2>Money for the owner</h2><div class="sum" id="ow_sum"></div></div>
+<div class="card"><h2>Received from another station</h2>
+<div class="row"><div><label>Date</label><input type="date" id="rc_d"></div><div><label>Amount</label><input id="rc_a" inputmode="decimal"></div></div>
+<label>Station</label><input id="rc_s" list="st_list" placeholder="Station name"><datalist id="st_list"></datalist>
+<label>Received as</label><select id="rc_m"><option value="Cash">Cash</option><option value="Transfer">Transfer</option></select>
+<label>Note (optional)</label><input id="rc_n">
+<button class="btn" id="rc_add">Save received</button><div class="note" id="rc_msg"></div></div>
+<div class="card"><h2>Remitted to the owner</h2>
+<div class="row"><div><label>Date</label><input type="date" id="ow_d"></div><div><label>Amount</label><input id="ow_a" inputmode="decimal"></div></div>
+<label>Paid by</label><select id="ow_m"><option value="Bank cash">Cash paid into bank</option><option value="Transfer">Transfer</option></select>
+<label>Note (optional)</label><input id="ow_n" placeholder="e.g. teller number, which days it covers">
+<button class="btn" id="ow_add">Save remittance</button><div class="note" id="ow_msg"></div></div>
+<div class="card"><h2>Received from stations</h2><div id="rc_list"></div></div>
+<div class="card"><h2>Paid to the owner</h2><div id="ow_list"></div></div>
 </section>
 
 <section id="db" class="hide">
@@ -226,9 +232,9 @@ $("dash").onclick=function(q){var d=q.target.getAttribute("data-e");if(d)editDay
 function waNum(){var d=($("r_num").value||"").replace(/\D/g,"");if(d.charAt(0)==="0")d="234"+d.slice(1);return d}
 $("r_num").oninput=function(){try{localStorage.setItem("station_boss_num",$("r_num").value)}catch(e){}report()};
 try{$("r_num").value=localStorage.getItem("station_boss_num")||""}catch(e){}
-$("bk_copy").onclick=function(){var t="STATIONLEDGER:"+JSON.stringify({days:D,debtors:DB,fills:GL,deposits:OD}),f=function(){$("bk_in").value=t;$("bk_msg").textContent="Copy was blocked. The backup is in the box below. Press and hold to copy it."};try{navigator.clipboard.writeText(t).then(function(){$("bk_msg").textContent="Backup copied. Paste it somewhere safe."},f)}catch(e){f()}};
+$("bk_copy").onclick=function(){var t="STATIONLEDGER:"+JSON.stringify({days:D,debtors:DB,fills:GL,deposits:OD,received:RS}),f=function(){$("bk_in").value=t;$("bk_msg").textContent="Copy was blocked. The backup is in the box below. Press and hold to copy it."};try{navigator.clipboard.writeText(t).then(function(){$("bk_msg").textContent="Backup copied. Paste it somewhere safe."},f)}catch(e){f()}};
 $("bk_res").onclick=function(){var t=$("bk_in").value.replace(/[\u201c\u201d]/g,'"').trim(),i0=t.search(/[\[{]/),i1=Math.max(t.lastIndexOf("]"),t.lastIndexOf("}"));if(i0<0||i1<i0){$("bk_msg").textContent="No backup found in the box. Paste the full copied text.";return}t=t.slice(i0,i1+1);
-try{var a=JSON.parse(t);var dy=Array.isArray(a)?a:a.days;if(!Array.isArray(dy))throw 0;if(!RB){RB=true;$("bk_res").textContent="Tap again to replace all records";$("bk_msg").textContent="Found "+dy.length+" days in the backup.";return}RB=false;$("bk_res").textContent="Restore from backup";D=dy;store();if(!Array.isArray(a)){DB=a.debtors||[];dsave();OD=a.deposits||[];osave();if(a.fills&&a.fills.length){GL=a.fills;gsave()}}render();dbDraw();glDraw();owDraw();quick(3);$("bk_msg").textContent="Restored "+dy.length+" days. Check the Dashboard."}catch(e){$("bk_msg").textContent="The backup is cut off or damaged. Copy it again in full."}};var RB=false;
+try{var a=JSON.parse(t);var dy=Array.isArray(a)?a:a.days;if(!Array.isArray(dy))throw 0;if(!RB){RB=true;$("bk_res").textContent="Tap again to replace all records";$("bk_msg").textContent="Found "+dy.length+" days in the backup.";return}RB=false;$("bk_res").textContent="Restore from backup";D=dy;store();if(!Array.isArray(a)){DB=a.debtors||[];dsave();OD=a.deposits||[];osave();RS=a.received||[];rsave();if(a.fills&&a.fills.length){GL=a.fills;gsave()}}render();dbDraw();glDraw();owDraw();quick(3);$("bk_msg").textContent="Restored "+dy.length+" days. Check the Dashboard."}catch(e){$("bk_msg").textContent="The backup is cut off or damaged. Copy it again in full."}};var RB=false;
 function gas(){var v=parseFloat($("g_v").value),d=parseFloat($("g_d").value),mx=parseFloat($("g_m").value),n=parseFloat($("g_now").value),tg=parseFloat($("g_tg").value),c=$("g_cap"),o=$("g_out");
 try{localStorage.setItem("station_gas_tank2",JSON.stringify([$("g_v").value,$("g_d").value,$("g_m").value]))}catch(e){}
 if(isNaN(v)||isNaN(d)||v<=0||d<=0){c.textContent="Enter the tank volume and gas density.";o.textContent="";return}
@@ -322,24 +328,34 @@ WKT="WEEKLY SUMMARY, WEEK OF "+fd(k0).toUpperCase()+"\n\nKg sold: "+L(cu.kg)+"\n
 $("wk_wa").href="https://wa.me/"+waNum()+"?text="+encodeURIComponent(WKT)}
 $("wk_copy").onclick=function(){try{navigator.clipboard.writeText(WKT).then(function(){$("wk_msg").textContent="Copied."},function(){$("wk_msg").textContent="Copy was blocked."})}catch(e){$("wk_msg").textContent="Copy was blocked."}};
 function dpOn(d,m){return DB.reduce(function(t,x){return t+(x.pay||[]).reduce(function(s,p){return s+((p.d===d&&p.m===m)?p.a:0)},0)},0)}
-function ownerBal(date,cur){var arr=D.filter(function(x){return !cur||x.date!==cur.date});if(cur)arr.push(cur);var inn=0,out=0;arr.forEach(function(e){if(e.date<=date)inn+=e.cash});OD.forEach(function(x){if(x.date<=date)out+=x.amt});DB.forEach(function(x){(x.pay||[]).forEach(function(p){if(p.m==="Cash"&&p.d<=date)inn+=p.a})});return{inn:inn,out:out,bal:inn-out}}
-function ownerPrev(e){var dc=dpOn(e.date,"Cash"),dt=dpOn(e.date,"Transfer"),ob=ownerBal(e.date,e);return '<hr><div><span>Cash from today\u2019s sales</span><b>'+N(e.cash)+'</b></div>'+(dc?'<div><span>Debtors paid cash today</span><b>'+N(dc)+'</b></div>':'')+(dt?'<div><span>Debtors paid by transfer today</span><b>'+N(dt)+'</b></div>':'')+'<div><span>Cash to submit today</span><b>'+N(e.cash+dc)+'</b></div><div><span>Cash still with you (all days)</span><b>'+N(ob.bal)+'</b></div>'}
-function ownerCard(){var ob=ownerBal("9999-12-31");return '<div class="card"><h2>Cash for the owner</h2><div class="sum"><div><span>Cash received (sales and debtors)</span><b>'+N(ob.inn)+'</b></div><div><span>Submitted so far</span><b>'+N(ob.out)+'</b></div><div><span>Still with you</span><b>'+N(ob.bal)+'</b></div></div><div class="note">Record each bank deposit in the Owner tab.</div></div>'}
-function ownerLine(a,b){var cs=0,sb=0,dc=0,dl="";D.forEach(function(e){if(e.date>=a&&e.date<=b)cs+=e.cash});OD.forEach(function(x){if(x.date>=a&&x.date<=b){sb+=x.amt;dl+="\n   "+fd(x.date).slice(0,-5)+": "+N(x.amt)+" (covers "+fd(x.from).slice(0,-5)+" to "+fd(x.to).slice(0,-5)+")"}});DB.forEach(function(x){(x.pay||[]).forEach(function(p){if(p.m==="Cash"&&p.d>=a&&p.d<=b)dc+=p.a})});
-return "\nCash from sales: "+N(cs)+(dc?"\nDebtor cash received: "+N(dc):"")+"\nTotal cash to submit: "+N(cs+dc)+"\nPaid to owner in bank: "+N(sb)+dl+"\nCash still with you: "+N(ownerBal(b).bal)}
-var OD=[];try{OD=JSON.parse(localStorage.getItem("station_deposits"))||[]}catch(e){OD=[]}
+function ownerBal(date,cur){var arr=D.filter(function(x){return !cur||x.date!==cur.date});if(cur)arr.push(cur);var inn=0,out=0;arr.forEach(function(e){if(e.date<=date)inn+=e.cash});OD.forEach(function(x){if(x.date<=date)out+=x.amt});RS.forEach(function(x){if(x.date<=date)inn+=x.amt});DB.forEach(function(x){(x.pay||[]).forEach(function(p){if(p.m==="Cash"&&p.d<=date)inn+=p.a})});return{inn:inn,out:out,bal:inn-out}}
+function ownerPrev(e){var dc=dpOn(e.date,"Cash"),dt=dpOn(e.date,"Transfer"),ob=ownerBal(e.date,e);return '<hr><div><span>Cash from today\u2019s sales</span><b>'+N(e.cash)+'</b></div>'+(dc?'<div><span>Debtors paid cash today</span><b>'+N(dc)+'</b></div>':'')+(dt?'<div><span>Debtors paid by transfer today</span><b>'+N(dt)+'</b></div>':'')+'<div><span>Cash to submit today</span><b>'+N(e.cash+dc)+'</b></div><div><span>Still with you to remit (all days)</span><b>'+N(ob.bal)+'</b></div>'}
+function ownerCard(){var ob=ownerBal("9999-12-31");return '<div class="card"><h2>Cash for the owner</h2><div class="sum"><div><span>Received (sales cash, debtors, other stations)</span><b>'+N(ob.inn)+'</b></div><div><span>Remitted so far</span><b>'+N(ob.out)+'</b></div><div><span>Still with you</span><b>'+N(ob.bal)+'</b></div></div><div class="note">Record each bank deposit in the Owner tab.</div></div>'}
+function ownerLine(a,b){var cs=0,dc=0,ot=0,rl="",rd="",sC=0,sT=0,per={};
+D.forEach(function(e){if(e.date>=a&&e.date<=b)cs+=e.cash});DB.forEach(function(x){(x.pay||[]).forEach(function(p){if(p.m==="Cash"&&p.d>=a&&p.d<=b)dc+=p.a})});
+RS.forEach(function(x){if(x.date>=a&&x.date<=b){ot+=x.amt;per[x.station]=(per[x.station]||0)+x.amt}});for(var k in per)rl+="\n   "+k+": "+N(per[k]);
+OD.forEach(function(x){if(x.date>=a&&x.date<=b){if(x.m==="Transfer")sT+=x.amt;else sC+=x.amt;rd+="\n   "+fd(x.date).slice(0,-5)+": "+N(x.amt)+" by "+(x.m==="Transfer"?"transfer":"bank cash")}});
+return "\nCash from sales: "+N(cs)+(dc?"\nDebtor cash received: "+N(dc):"")+(ot?"\nReceived from other stations: "+N(ot)+rl:"")+"\nTotal to remit: "+N(cs+dc+ot)+"\nRemitted to owner: "+N(sC+sT)+((sC||sT)?" (bank cash "+N(sC)+", transfer "+N(sT)+")"+rd:"")+"\nStill with you: "+N(ownerBal(b).bal)}
+var OD=[],RS=[];try{OD=JSON.parse(localStorage.getItem("station_deposits"))||[]}catch(e){OD=[]}
+try{RS=JSON.parse(localStorage.getItem("station_received"))||[]}catch(e){RS=[]}
 function osave(){try{localStorage.setItem("station_deposits",JSON.stringify(OD))}catch(e){}}
-function cashIn(a,b){var t=0;D.forEach(function(e){if(e.date>=a&&e.date<=b)t+=e.cash});DB.forEach(function(x){(x.pay||[]).forEach(function(p){if(p.m==="Cash"&&p.d>=a&&p.d<=b)t+=p.a})});return t}
-function owDefaults(){var s=sorted(),last=OD.slice().sort(function(x,y){return x.to<y.to?1:-1})[0],today=new Date().toISOString().slice(0,10);$("ow_d").value=today;var f="";if(last){var d=new Date(last.to+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+1);f=d.toISOString().slice(0,10)}else if(s.length)f=s[0].date;$("ow_f").value=f;$("ow_t").value=s.length?s[s.length-1].date:today}
-function owPrev(){var a=ev($("ow_a").value),f=$("ow_f").value,t=$("ow_t").value,p=$("ow_pv");if(!f||!t||f>t){p.textContent="Choose the period this deposit covers.";return}
-var c=cashIn(f,t),am=isNaN(a)?0:a,df=am-c;p.innerHTML='<div><span>Cash received '+fd(f).slice(0,-5)+' to '+fd(t).slice(0,-5)+'</span><b>'+N(c)+'</b></div><div><span>You are paying in</span><b>'+N(am)+'</b></div><div><span>Difference</span><b class="'+(Math.abs(df)<1?'pos':'neg')+'">'+(df<0?"-":"")+N(Math.abs(df))+(df<-0.5?" short":df>0.5?" extra":"")+'</b></div>'}
-function owDraw(){var ob=ownerBal("9999-12-31");$("ow_sum").innerHTML='<div><span>Cash received (sales and debtors)</span><b>'+N(ob.inn)+'</b></div><div><span>Paid in bank so far</span><b>'+N(ob.out)+'</b></div><div><span>Still with you</span><b>'+N(ob.bal)+'</b></div>';
-var h="";OD.slice().sort(function(x,y){return x.date<y.date?1:-1}).forEach(function(x){var i=OD.indexOf(x),c=cashIn(x.from,x.to),df=x.amt-c;h+='<div style="padding:8px 0;border-bottom:1px solid var(--rule);font-size:14px"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+N(x.amt)+'</b><span>'+fd(x.date)+'</span></div><div class="note" style="margin:2px 0 0">Covers '+fd(x.from).slice(0,-5)+' to '+fd(x.to).slice(0,-5)+': cash was '+N(c)+', '+(Math.abs(df)<1?'matches':(df<0?N(-df)+' short':N(df)+' extra'))+(x.note?' ('+esc(x.note)+')':'')+'</div><button class="x" data-o="'+i+'">Delete</button></div>'});
-$("ow_list").innerHTML=h||'<div class="note">No deposits yet.</div>';owPrev()}
-["ow_a","ow_f","ow_t"].forEach(function(i){$(i).oninput=owPrev});
-$("ow_add").onclick=function(){var a=ev($("ow_a").value),d=$("ow_d").value,f=$("ow_f").value,t=$("ow_t").value;if(!d||!f||!t||f>t||isNaN(a)||a<=0){$("ow_msg").textContent="Enter the date paid in, the amount, and the period it covers.";return}
-OD.push({date:d,amt:a,from:f,to:t,note:$("ow_n").value.trim()});osave();$("ow_a").value="";$("ow_n").value="";$("ow_msg").textContent="Saved.";owDefaults();owDraw();render();prev()};
-$("ow_list").onclick=function(q){var t=q.target,k=t.getAttribute("data-o");if(k===null)return;if(!t.getAttribute("data-s")){t.setAttribute("data-s","1");t.textContent="Tap again";return}OD.splice(+k,1);osave();owDefaults();owDraw();render();prev()};
+function rsave(){try{localStorage.setItem("station_received",JSON.stringify(RS))}catch(e){}}
+function owDefaults(){var t=new Date().toISOString().slice(0,10);$("ow_d").value=t;$("rc_d").value=t}
+function owDraw(){var ob=ownerBal("9999-12-31"),ot=0,sC=0,sT=0,per={};RS.forEach(function(x){ot+=x.amt;per[x.station]=(per[x.station]||0)+x.amt});OD.forEach(function(x){if(x.m==="Transfer")sT+=x.amt;else sC+=x.amt});
+$("ow_sum").innerHTML='<div><span>Own station cash (sales and debtors)</span><b>'+N(ob.inn-ot)+'</b></div><div><span>Received from other stations</span><b>'+N(ot)+'</b></div><div><span>Total to remit</span><b>'+N(ob.inn)+'</b></div><div><span>Paid into bank (cash)</span><b>'+N(sC)+'</b></div><div><span>Paid by transfer</span><b>'+N(sT)+'</b></div><div><span>Still with you</span><b>'+N(ob.bal)+'</b></div>';
+$("st_list").innerHTML=Object.keys(per).map(function(k){return '<option value="'+esc(k)+'">'}).join("");
+var h=Object.keys(per).map(function(k){return '<div class="note" style="margin:0 0 4px"><b>'+esc(k)+'</b>: '+N(per[k])+' received in total</div>'}).join("");
+RS.slice().sort(function(x,y){return x.date<y.date?1:-1}).forEach(function(x){var i=RS.indexOf(x);h+='<div style="padding:8px 0;border-bottom:1px solid var(--rule);font-size:14px"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+esc(x.station)+': '+N(x.amt)+'</b><span>'+fd(x.date).slice(0,-5)+'</span></div><div class="note" style="margin:2px 0 0">By '+x.m.toLowerCase()+(x.note?' ('+esc(x.note)+')':'')+'</div><button class="x" data-r="'+i+'">Delete</button></div>'});
+$("rc_list").innerHTML=h||'<div class="note">Nothing received yet.</div>';
+var g="";OD.slice().sort(function(x,y){return x.date<y.date?1:-1}).forEach(function(x){var i=OD.indexOf(x);g+='<div style="padding:8px 0;border-bottom:1px solid var(--rule);font-size:14px"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+N(x.amt)+'</b><span>'+fd(x.date).slice(0,-5)+'</span></div><div class="note" style="margin:2px 0 0">'+(x.m==="Transfer"?'Transfer':'Cash paid into bank')+(x.note?' ('+esc(x.note)+')':'')+'</div><button class="x" data-o="'+i+'">Delete</button></div>'});
+$("ow_list").innerHTML=g||'<div class="note">Nothing paid yet.</div>'}
+$("rc_add").onclick=function(){var a=ev($("rc_a").value),nm=$("rc_s").value.trim(),d=$("rc_d").value;if(!d||!nm||isNaN(a)||a<=0){$("rc_msg").textContent="Enter the date, the station and the amount.";return}
+RS.push({date:d,station:nm,amt:a,m:$("rc_m").value,note:$("rc_n").value.trim()});rsave();$("rc_a").value="";$("rc_n").value="";$("rc_msg").textContent="Saved.";owDraw();render();prev()};
+$("ow_add").onclick=function(){var a=ev($("ow_a").value),d=$("ow_d").value;if(!d||isNaN(a)||a<=0){$("ow_msg").textContent="Enter the date and the amount.";return}
+OD.push({date:d,amt:a,m:$("ow_m").value,note:$("ow_n").value.trim()});osave();$("ow_a").value="";$("ow_n").value="";$("ow_msg").textContent="Saved.";owDraw();render();prev()};
+function owDel(q,key,arr,save){var t=q.target,k=t.getAttribute(key);if(k===null)return;if(!t.getAttribute("data-s")){t.setAttribute("data-s","1");t.textContent="Tap again";return}arr.splice(+k,1);save();owDraw();render();prev()}
+$("rc_list").onclick=function(q){owDel(q,"data-r",RS,rsave)};
+$("ow_list").onclick=function(q){owDel(q,"data-o",OD,osave)};
 var MO=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function fd(d){return +d.slice(8)+" "+MO[+d.slice(5,7)-1]+" "+d.slice(0,4)}
 function dv(v){return v<-0.5?N(-v)+" short":v>0.5?N(v)+" over":"balanced"}
