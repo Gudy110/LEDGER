@@ -51,6 +51,7 @@ nav{flex-wrap:wrap}nav button{font-size:13px;padding:11px 2px}.hide{display:none
 <label>Date</label><input type="date" id="f_date">
 <div class="row"><div><label>Opening meter</label><input id="f_open" inputmode="decimal"></div><div><label>Closing meter</label><input id="f_close" inputmode="decimal"></div></div>
 <label>Price per kg (₦)</label><input id="f_price" inputmode="decimal">
+<div class="row"><div><label>Meter when price changed (optional)</label><input id="f_pm" inputmode="decimal"></div><div><label>New price per kg (optional)</label><input id="f_p2" inputmode="decimal"></div></div>
 
 
 <div id="items"></div>
@@ -132,6 +133,7 @@ nav{flex-wrap:wrap}nav button{font-size:13px;padding:11px 2px}.hide{display:none
 <div class="note">Kg sold comes from the days you save in Add day. After a refill, enter only the gauge % reached. The app works out the gas added from the kg it expected to be left.</div>
 <h2 style="margin-top:14px">New refill</h2>
 <div class="row"><div><label>Date (after closing)</label><input type="date" id="gl_d"></div><div><label>Gauge after refill (%)</label><input id="gl_a" inputmode="decimal"></div></div>
+<div class="row"><div><label>Supplier litres (optional)</label><input id="gl_l" inputmode="decimal"></div><div><label>Supplier tonnes (optional)</label><input id="gl_t" inputmode="decimal"></div></div>
 <button class="btn" id="gl_add">Save refill</button><div class="note" id="gl_msg"></div>
 <div id="gl_list"></div></div>
 <div class="card"><h2>Litres in the tank from a dip reading</h2>
@@ -158,7 +160,7 @@ function $(i){return document.getElementById(i)}
 function N(n){return "₦"+Math.round(n).toLocaleString("en-NG")}
 function L(n){return (Math.round(n*100)/100).toLocaleString("en-NG",{minimumFractionDigits:2})}
 function ev(s){s=String(s||"").replace(/,/g,"").toLowerCase().trim();if(!s)return 0;var t=0,p=s.split("+");for(var i=0;i<p.length;i++){var m=p[i].trim().match(/^(\d*\.?\d+)(k?)$/);if(!m)return NaN;t+=parseFloat(m[1])*(m[2]?1000:1)}return t}
-function calc(e){var l=e.close-e.open,x=l*e.price,c=e.cash+e.pos+e.tr+e.out+(e.bt||0)+(e.bg||0)+crOn(e.date);return{l:l,exp:x,got:c,v:c-x}}
+function calc(e){var l=e.close-e.open,x=(e.pm&&e.p2)?(e.pm-e.open)*e.price+(e.close-e.pm)*e.p2:l*e.price,c=e.cash+e.pos+e.tr+e.out+(e.bt||0)+(e.bg||0)+crOn(e.date);return{l:l,exp:x,got:c,v:c-x}}
 function sorted(){return D.slice().sort(function(a,b){return a.date<b.date?-1:1})}
 function flags(list,i){var e=list[i],f=[],c=calc(e);
 if(c.l<=0)f.push("Closing is not above opening");
@@ -184,16 +186,17 @@ h+='</table></div><button class="btn alt" id="csv">Copy data as CSV</button><div
 $("dash").innerHTML=h;
 $("csv").onclick=function(){var r=["date,open,close,kg,price,expected,cash,pos,transfer,expenses,boss_collected,gas_value,gas_kg,difference"];s.forEach(function(e){var c=calc(e);r.push([e.date,e.open,e.close,c.l.toFixed(2),e.price,Math.round(c.exp),e.cash,e.pos,e.tr,e.out,e.bt||0,e.bg||0,e.bk||0,Math.round(c.v)].join(","))});var t=r.join("\n");try{navigator.clipboard.writeText(t).then(function(){$("csvm").textContent="Copied. Paste into Google Sheets or Excel."},function(){$("csvm").textContent="Copy was blocked on this device."})}catch(x){$("csvm").textContent="Copy was blocked on this device."}};
 var ds=document.querySelectorAll("[data-d]");for(var i=0;i<ds.length;i++)ds[i].onclick=function(){var d=this.getAttribute("data-d");if(this.getAttribute("data-s")){D=D.filter(function(e){return e.date!==d});store();render()}else{this.setAttribute("data-s","1");this.textContent="Tap again"}}}
-function vals(){var o={date:$("f_date").value,open:parseFloat($("f_open").value),close:parseFloat($("f_close").value),price:parseFloat($("f_price").value),cash:sm(IT.cs),pos:sm(IT.ps),tr:sm(IT.tf),cr:0,out:sm(IT.ex),bt:sm(IT.bc),bg:sm(IT.gv),bk:IT.gv.reduce(function(t,x){return t+(x.k||0)},0),cs:IT.cs.slice(),ps:IT.ps.slice(),tf:IT.tf.slice(),sb:IT.sb.slice(),sub:sm(IT.sb),ex:IT.ex.slice(),bc:IT.bc.slice(),gv:IT.gv.slice(),note:$("f_note").value};return o}
+function vals(){var o={date:$("f_date").value,open:parseFloat($("f_open").value),close:parseFloat($("f_close").value),price:parseFloat($("f_price").value),pm:parseFloat($("f_pm").value)||0,p2:parseFloat($("f_p2").value)||0,cash:sm(IT.cs),pos:sm(IT.ps),tr:sm(IT.tf),cr:0,out:sm(IT.ex),bt:sm(IT.bc),bg:sm(IT.gv),bk:IT.gv.reduce(function(t,x){return t+(x.k||0)},0),cs:IT.cs.slice(),ps:IT.ps.slice(),tf:IT.tf.slice(),sb:IT.sb.slice(),sub:sm(IT.sb),ex:IT.ex.slice(),bc:IT.bc.slice(),gv:IT.gv.slice(),note:$("f_note").value};return o}
 function prev(){var e=vals(),ok=e.date&&!isNaN(e.open)&&!isNaN(e.close)&&!isNaN(e.price)&&[e.cash,e.pos,e.tr,e.cr,e.out,e.bt,e.bg].every(function(x){return !isNaN(x)});
 if(!ok){$("prev").textContent="Fill the meter readings, price and amounts to see the result.";return null}
-var c=calc(e);var rw=function(a,b,k){return '<div><span>'+a+'</span><b'+(k?' class="'+k+'"':'')+'>'+b+'</b></div>'};$("prev").innerHTML=rw("Kg sold (closing minus opening)",L(c.l)+" kg")+rw("Expected sales ("+L(c.l)+" kg \u00d7 "+N(e.price)+")",N(c.exp))+'<hr>'+rw("Cash",N(e.cash))+rw("POS",N(e.pos))+rw("Transfer",N(e.tr))+rw("Expenses",N(e.out))+rw("Collected by boss",N(e.bt))+rw("Gas given on boss\u2019s order",N(e.bg))+rw("Credit given (debtors)",N(crOn(e.date)))+rw("Total accounted for",N(c.got))+'<hr>'+rw("Difference",(c.v<0?"-":"")+N(Math.abs(c.v))+(c.v<-0.5?" short":c.v>0.5?" over":""),c.v<-0.5?"neg":"pos")+gasPrev(e)+ownerPrev(e);return e}
-function fillDefaults(){var s=sorted(),l=s[s.length-1];$("f_date").value=new Date().toISOString().slice(0,10);if(l){$("f_open").value=l.close;$("f_price").value=l.price}prev()}
+var c=calc(e);var rw=function(a,b,k){return '<div><span>'+a+'</span><b'+(k?' class="'+k+'"':'')+'>'+b+'</b></div>'};$("prev").innerHTML=rw("Kg sold (closing minus opening)",L(c.l)+" kg")+expRows(e,c)+'<hr>'+rw("Cash",N(e.cash))+rw("POS",N(e.pos))+rw("Transfer",N(e.tr))+rw("Expenses",N(e.out))+rw("Collected by boss",N(e.bt))+rw("Gas given on boss\u2019s order",N(e.bg))+rw("Credit given (debtors)",N(crOn(e.date)))+rw("Total accounted for",N(c.got))+'<hr>'+rw("Difference",(c.v<0?"-":"")+N(Math.abs(c.v))+(c.v<-0.5?" short":c.v>0.5?" over":""),c.v<-0.5?"neg":"pos")+gasPrev(e)+ownerPrev(e);return e}
+function fillDefaults(){var s=sorted(),l=s[s.length-1];$("f_date").value=new Date().toISOString().slice(0,10);if(l){$("f_open").value=l.close;$("f_price").value=l.p2||l.price}prev()}
 $("save").onclick=function(){var pd=CAT.filter(function(c){return $("a_"+c[0]).value.trim()});if(pd.length){$("msg").textContent="Tap Add under "+pd[0][1]+" to include the amount you typed.";return}var e=prev();if(!e){$("msg").textContent="Some fields are missing or not valid numbers.";return}
 if(e.close<=e.open){$("msg").textContent="Closing must be higher than opening.";return}
+if((e.pm||e.p2)&&!(e.pm>e.open&&e.pm<e.close&&e.p2>0)){$("msg").textContent="A price change needs the meter reading at that time (between opening and closing) and the new price.";return}
 var oth=D.filter(function(x){return x.date!==EDIT});if(oth.some(function(x){return x.date===e.date})){$("msg").textContent="That date is already saved. Tap Edit on it in the dashboard instead.";return}D=oth;endEdit();
-D.push(e);store();IT={cs:[],ps:[],tf:[],ex:[],bc:[],gv:[],sb:[]};drawItems();$("msg").textContent="Saved.";["f_close","f_note"].forEach(function(i){$(i).value=""});fillDefaults();render()};
-["f_date","f_open","f_close","f_price"].forEach(function(i){$(i).oninput=prev});
+D.push(e);store();IT={cs:[],ps:[],tf:[],ex:[],bc:[],gv:[],sb:[]};drawItems();$("msg").textContent="Saved.";["f_close","f_note","f_pm","f_p2"].forEach(function(i){$(i).value=""});fillDefaults();render()};
+["f_date","f_open","f_close","f_price","f_pm","f_p2"].forEach(function(i){$(i).oninput=prev});
 function tank(){var sh=$("t_shape").value;$("l_c").className=$("t_c").className=sh==="r"?"":"hide";
 $("l_a").textContent=sh==="r"?"Length (cm)":"Diameter (cm)";$("l_b").textContent=sh==="h"?"Length (cm)":sh==="v"?"Height (cm)":"Width (cm)";
 var a=parseFloat($("t_a").value),b=parseFloat($("t_b").value),c=parseFloat($("t_c").value),h=parseFloat($("t_h").value),v,cap,o=$("t_out");
@@ -223,11 +226,11 @@ else if(r){IT[r].splice(+t.getAttribute("data-i"),1);drawItems()}};
 var EDIT="";
 function endEdit(){EDIT="";$("save").textContent="Save day";$("cancel").style.display="none"}
 function editDay(d){var e=D.filter(function(x){return x.date===d})[0];if(!e)return;EDIT=d;
-$("f_date").value=e.date;$("f_open").value=e.open;$("f_close").value=e.close;$("f_price").value=e.price;$("f_note").value=e.note||"";
+$("f_date").value=e.date;$("f_open").value=e.open;$("f_close").value=e.close;$("f_price").value=e.price;$("f_pm").value=e.pm||"";$("f_p2").value=e.p2||"";$("f_note").value=e.note||"";
 IT={sb:(e.sb||[]).slice(),cs:(e.cs||(e.cash?[{n:"",a:e.cash}]:[])).slice(),ps:(e.ps||(e.pos?[{n:"",a:e.pos}]:[])).slice(),tf:(e.tf||(e.tr?[{n:"",a:e.tr}]:[])).slice(),ex:(e.ex||(e.out?[{n:e.en||"Expenses",a:e.out}]:[])).slice(),bc:(e.bc||(e.bt?[{n:e.bn||"",a:e.bt}]:[])).slice(),gv:(e.gv||(e.bg||e.bk?[{n:"",a:e.bg||0,k:e.bk||0}]:[])).slice()};
 $("save").textContent="Save changes";$("cancel").style.display="block";
 document.querySelector('nav button[data-t="add"]').click();drawItems();$("msg").textContent="Editing "+fd(d)+". Change what you need, then tap Save changes."}
-$("cancel").onclick=function(){endEdit();["f_close","f_note"].forEach(function(i){$(i).value=""});IT={cs:[],ps:[],tf:[],ex:[],bc:[],gv:[],sb:[]};drawItems();fillDefaults();$("msg").textContent=""};
+$("cancel").onclick=function(){endEdit();["f_close","f_note","f_pm","f_p2"].forEach(function(i){$(i).value=""});IT={cs:[],ps:[],tf:[],ex:[],bc:[],gv:[],sb:[]};drawItems();fillDefaults();$("msg").textContent=""};
 $("dash").onclick=function(q){var d=q.target.getAttribute("data-e");if(d)editDay(d)};
 function waNum(){var d=($("r_num").value||"").replace(/\D/g,"");if(d.charAt(0)==="0")d="234"+d.slice(1);return d}
 $("r_num").oninput=function(){try{localStorage.setItem("station_boss_num",$("r_num").value)}catch(e){}report()};
@@ -255,11 +258,16 @@ function K(x){return Math.round(x).toLocaleString("en-NG")+" kg"}
 function capKg(){var v=parseFloat($("g_v").value),d=parseFloat($("g_d").value);return(isNaN(v)||isNaN(d)||v<=0||d<=0)?0:v*d}
 function gsave(){try{localStorage.setItem("station_gas_fills",JSON.stringify(GL))}catch(e){}}
 function soldBw(a,b){return D.reduce(function(t,e){return t+((e.date>a&&(!b||e.date<=b))?kgOf(e):0)},0)}
+function supCmp(x,ad,bk,cap){if(!x.sl&&!x.st)return"";var v=parseFloat($("g_v").value),s="";
+if(x.sl&&v>0){var bp=bk/cap*100,gl=v*(x.p-bp)/100,df=x.sl-gl;s+='Supplier litres '+Math.round(x.sl).toLocaleString("en-NG")+' against about '+Math.round(gl).toLocaleString("en-NG")+' L by your gauge ('+(df>=0?'+':'-')+Math.abs(Math.round(df)).toLocaleString("en-NG")+' L). '}
+if(x.st){var dk=x.st*1000-ad;s+='Supplier tonnes '+x.st+' against '+(Math.round(ad)/1000).toFixed(2)+' t by your app ('+(dk>=0?'+':'-')+Math.abs(Math.round(dk)).toLocaleString("en-NG")+' kg). '}
+if(x.sl&&x.st)s+='Supplier density used: '+(x.st*1000/x.sl).toFixed(3)+' kg per litre.';
+return '<div class="note" style="margin:2px 0 0">'+s+'</div>'}
 function addedAt(i,cap){var q=GL[i-1];return cap*GL[i].p/100-(cap*q.p/100-soldBw(q.d,GL[i].d))}
 function glDraw(){var cap=capKg(),s=$("gl_sum");if(!cap){s.textContent="Set the tank size in the calculator above.";$("gl_list").innerHTML="";return}
 GL.sort(function(x,y){return x.d<y.d?-1:x.d>y.d?1:0});var n=GL.length,f=GL[n-1],st=cap*f.p/100,sold=soldBw(f.d),rem=st-sold,pc=Math.round(rem/cap*1000)/10;
 s.innerHTML='<div><span>Last refill ('+fd(f.d)+')</span><b>gauge '+f.p+'%</b></div>'+(n>1?'<div><span>Gas added then</span><b>'+K(addedAt(n-1,cap))+'</b></div>':'')+'<div><span>Gas after refill</span><b>'+K(st)+'</b></div><div><span>Sold since (from Add day)</span><b>'+K(sold)+'</b></div><div><span>Remaining</span><b class="'+(pc<20?'neg':'pos')+'">'+K(rem)+' ('+pc+'%)</b></div>'+(rem<0?'<div><span>Sold is more than the gas recorded. Check the kg entered.</span></div>':pc<20?'<div><span>Low gas. Plan a refill.</span></div>':'');
-var h="";GL.forEach(function(x,i){var c="",ln;if(i==0){ln=fd(x.d)+': start, gauge '+x.p+'% ('+K(cap*x.p/100)+')'}else{var q=GL[i-1],bk=cap*q.p/100-soldBw(q.d,x.d),ad=addedAt(i,cap);ln=fd(x.d)+': gauge '+x.p+'%, gas added '+K(ad)+' ('+(Math.round(ad)/1000).toFixed(2)+' t)';c='<div class="note" style="margin:2px 0 0">Expected before refill '+K(bk)+', after refill '+K(cap*x.p/100)+(ad<0?'. Gauge is lower than expected, check the kg sold or the gauge.':'')+'</div>'}
+var h="";GL.forEach(function(x,i){var c="",ln;if(i==0){ln=fd(x.d)+': start, gauge '+x.p+'% ('+K(cap*x.p/100)+')'}else{var q=GL[i-1],bk=cap*q.p/100-soldBw(q.d,x.d),ad=addedAt(i,cap);ln=fd(x.d)+': gauge '+x.p+'%, gas added '+K(ad)+' ('+(Math.round(ad)/1000).toFixed(2)+' t)';c='<div class="note" style="margin:2px 0 0">Expected before refill '+K(bk)+', after refill '+K(cap*x.p/100)+(ad<0?'. Gauge is lower than expected, check the kg sold or the gauge.':'')+'</div>'+supCmp(x,ad,bk,cap)}
 h+='<div style="padding:7px 0;border-bottom:1px solid var(--rule);font-size:14px"><div style="display:flex;justify-content:space-between;gap:8px"><span>'+ln+'</span>'+(i>0?'<button class="x" data-g="'+i+'">Remove</button>':'')+'</div>'+c+'</div>'});$("gl_list").innerHTML=h;glTab(cap)}
 function glTab(cap){var q=[];D.forEach(function(e){if(e.date>GL[0].d)q.push({d:e.date,k:0,s:kgOf(e)})});GL.forEach(function(f,i){if(i>0)q.push({d:f.d,k:1,f:f})});
 q.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:a.k-b.k});
@@ -275,7 +283,7 @@ var rem=cap*f.p/100-soldBw(f.d,date);return "\nGas left in tank: "+K(rem)+" ("+M
 $("gl_d").value=new Date().toISOString().slice(0,10);
 $("gl_add").onclick=function(){var p=parseFloat($("gl_a").value),d=$("gl_d").value,cp=capKg();if(!d||isNaN(p)||p<=0||p>100){$("gl_msg").textContent="Enter the date and the gauge % reached.";return}
 if(GL.some(function(x){return x.d===d})){$("gl_msg").textContent="A refill is already saved for that date.";return}
-GL.push({d:d,p:p});GL.sort(function(x,y){return x.d<y.d?-1:x.d>y.d?1:0});gsave();$("gl_a").value="";glDraw();var i=GL.findIndex(function(x){return x.d===d});$("gl_msg").textContent=(i>0&&cp)?"Saved. Gas added: "+K(addedAt(i,cp))+".":"Saved as the starting point."};
+var sl=parseFloat($("gl_l").value),st=parseFloat($("gl_t").value),o={d:d,p:p};if(sl>0)o.sl=sl;if(st>0)o.st=st;GL.push(o);GL.sort(function(x,y){return x.d<y.d?-1:x.d>y.d?1:0});gsave();$("gl_a").value="";$("gl_l").value="";$("gl_t").value="";glDraw();var i=GL.findIndex(function(x){return x.d===d});$("gl_msg").textContent=(i>0&&cp)?"Saved. Gas added: "+K(addedAt(i,cp))+".":"Saved as the starting point."};
 function addLine(a,b){var cap=capKg();if(!cap)return"";GL.sort(function(x,y){return x.d<y.d?-1:x.d>y.d?1:0});var t=0,k=0;GL.forEach(function(x,i){if(i>0&&x.d>=a&&x.d<=b){t+=addedAt(i,cap);k++}});return k?"\nGas added (refill): "+K(t):""}
 $("gl_list").onclick=function(q){var i=q.target.getAttribute("data-g");if(i===null)return;if(q.target.getAttribute("data-s")){GL.splice(+i,1);gsave();glDraw()}else{q.target.setAttribute("data-s","1");q.target.textContent="Tap again"}};
 var DB=[];try{DB=JSON.parse(localStorage.getItem("station_debtors"))||[]}catch(e){DB=[]}
@@ -356,6 +364,7 @@ OD.push({date:d,amt:a,m:$("ow_m").value,note:$("ow_n").value.trim()});osave();$(
 function owDel(q,key,arr,save){var t=q.target,k=t.getAttribute(key);if(k===null)return;if(!t.getAttribute("data-s")){t.setAttribute("data-s","1");t.textContent="Tap again";return}arr.splice(+k,1);save();owDraw();render();prev()}
 $("rc_list").onclick=function(q){owDel(q,"data-r",RS,rsave)};
 $("ow_list").onclick=function(q){owDel(q,"data-o",OD,osave)};
+function expRows(e,c){var rw=function(a,b){return '<div><span>'+a+'</span><b>'+b+'</b></div>'};if(e.pm&&e.p2)return rw("Before the price change ("+L(e.pm-e.open)+" kg \u00d7 "+N(e.price)+")",N((e.pm-e.open)*e.price))+rw("After the price change ("+L(e.close-e.pm)+" kg \u00d7 "+N(e.p2)+")",N((e.close-e.pm)*e.p2))+rw("Expected sales",N(c.exp));return rw("Expected sales ("+L(c.l)+" kg \u00d7 "+N(e.price)+")",N(c.exp))}
 var MO=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function fd(d){return +d.slice(8)+" "+MO[+d.slice(5,7)-1]+" "+d.slice(0,4)}
 function dv(v){return v<-0.5?N(-v)+" short":v>0.5?N(v)+" over":"balanced"}
